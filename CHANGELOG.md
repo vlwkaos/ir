@@ -3,6 +3,7 @@
 ### Security
 
 - **rustix 1.1.6 (RUSTSEC-2026-0486).** Cargo.lock had rustix 1.1.4. Lockfile update only.
+- **cookie 0.18.3 (RUSTSEC-2026-0594).** Cargo.lock had cookie 0.18.1, through ureq 3.3.0 and cookie_store 0.22.1. `ir` does not build `cookie` (ureq's `cookies` feature is off), but `cargo audit` flagged the version. Lockfile update only.
 
 ### Dev / Benchmark Tooling
 
