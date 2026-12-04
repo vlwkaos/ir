@@ -5,6 +5,7 @@
 - **rustix 1.1.6 (RUSTSEC-2026-0486).** Cargo.lock had rustix 1.1.4. Lockfile update only.
 - **cookie 0.18.3 (RUSTSEC-2026-0594).** Cargo.lock had cookie 0.18.1, through ureq 3.3.0 and cookie_store 0.22.1. `ir` does not build `cookie` (ureq's `cookies` feature is off), but `cargo audit` flagged the version. Lockfile update only.
 - **url 2.5.9 (RUSTSEC-2026-0592).** Cargo.lock had url 2.5.8 (and form_urlencoded 1.2.2), through ureq 3.3.0 and cookie_store 0.22.1. `ir` does not build `url` (ureq's `cookies` feature is off), but `cargo audit` flagged the version. Lockfile update only.
+- **pin-project-lite 0.2.19.** Cargo.lock had pin-project-lite 0.2.17, which is yanked (`cargo audit` warning) together with every release up to 0.2.18. 0.2.19 fixes macro checks that let a type break the drop guarantee of pinned fields. `ir` reaches it through tokio, hyper, axum and rmcp. Lockfile update only.
 
 ### Dev / Benchmark Tooling
 
