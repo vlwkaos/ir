@@ -11,12 +11,13 @@
 #                   `beir-eval.py merge` joins the shard partials into <git7>.json.partial/.
 #
 # Prebuilt inputs (used by scripts/kaggle/run.py; see research/kaggle-eval.md):
-#   --ir-bin PATH   use this binary, skip cargo build (no baseline-ref); --git7 names the result
+#   --ir-bin PATH   use this binary, skip cargo build (no baseline-ref); --git7 SHA names the result
+#                   (each flag needs the other)
 #   --data-dir DIR  dataset dir (queries.jsonl, qrels/test.tsv[, corpus.jsonl]); no download
 #   --index-in DIR  copy <collection>.sqlite (+ .usearch) from DIR (may be read-only); no prepare
 #   --index-out DIR after prepare, save a consistent copy of the index to DIR
 #   With --index-in or --index-out the collection is eval-<dataset> (no git hash), so one
-#   index serves many commits.
+#   index serves many commits (no baseline-ref).
 #
 # Examples:
 #   scripts/bench.sh fiqa
@@ -99,7 +100,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$DATASET" ]]; then
-    echo "usage: $0 <dataset> [baseline-ref] [--mode bm25|vector|hybrid|all] [--size N] [--seed N]" >&2
+    echo "usage: $0 <dataset> [baseline-ref] [--mode bm25|vector|hybrid|all] [--size N] [--seed N] [--shard i/N] [--ir-bin PATH --git7 SHA] [--data-dir DIR] [--index-in DIR] [--index-out DIR]" >&2
     exit 1
 fi
 
@@ -167,6 +168,12 @@ fi
 if [[ -n "$IR_BIN_ARG" ]]; then
     [[ -x "$IR_BIN_ARG" ]] || { echo "--ir-bin '$IR_BIN_ARG' is not an executable file" >&2; exit 1; }
     [[ -z "$BASELINE_REF" ]] || { echo "--ir-bin cannot be combined with a baseline ref" >&2; exit 1; }
+    [[ -n "$GIT7_ARG" ]] || { echo "--ir-bin needs --git7: the result is filed under it" >&2; exit 1; }
+fi
+[[ -z "$GIT7_ARG" || -n "$IR_BIN_ARG" ]] || { echo "--git7 names a --ir-bin result: pass both" >&2; exit 1; }
+if [[ -n "$INDEX_IN$INDEX_OUT" && -n "$BASELINE_REF" ]]; then
+    # ^ Both versions would share the collection eval-<label>.
+    echo "--index-in/--index-out cannot be combined with a baseline ref" >&2; exit 1
 fi
 if [[ -n "$GIT7_ARG" && ! "$GIT7_ARG" =~ ^[0-9a-f]{7}$ ]]; then
     echo "invalid --git7 '$GIT7_ARG' (expected 7 hex chars)" >&2

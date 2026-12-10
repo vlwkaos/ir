@@ -132,7 +132,8 @@ def run_ir(ir_bin: str, *args, check=True, capture_output=True, timeout=120, env
 def collection_exists(ir_bin: str, name: str) -> bool:
     try:
         result = run_ir(ir_bin, "collection", "ls")
-        return name in result.stdout
+        # ^ First column only: eval-x must not match eval-x-<git7> or a path.
+        return any(line.split()[:1] == [name] for line in result.stdout.splitlines())
     except subprocess.CalledProcessError:
         return False
 
