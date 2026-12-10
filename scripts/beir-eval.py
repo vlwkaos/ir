@@ -13,6 +13,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -138,6 +139,31 @@ def collection_exists(ir_bin: str, name: str) -> bool:
 
 # ^ A tier-2 query on a CPU-only host (Kaggle without a GPU) can take minutes.
 QUERY_TIMEOUT_S = float(os.environ.get("IR_BENCH_QUERY_TIMEOUT", "60"))
+
+DAEMON_WAIT_S = float(os.environ.get("IR_BENCH_DAEMON_WAIT", "900"))
+
+
+def wait_for_daemon(ir_bin: str, collection: str, modes: list, env: dict | None = None):
+    """Start the daemon and block until it can answer every mode in `modes`.
+    While the daemon loads, `ir search` answers from BM25 (src/main.rs, "daemon warming"),
+    and search_one fails such a query. Exits after IR_BENCH_DAEMON_WAIT seconds."""
+    if all(m == "bm25" for m in modes):
+        return
+    want = r"^running .*tier-2 (ready|unavailable)" if "hybrid" in modes else r"^running"
+    start = time.monotonic()
+    run_ir(ir_bin, "search", "-c", collection, "--mode", "vector", "-n", "1", "-q", "warmup",
+           check=False, env=env)
+    status = ""
+    while time.monotonic() - start < DAEMON_WAIT_S:
+        status = run_ir(ir_bin, "daemon", "status", check=False, env=env).stdout.strip()
+        if re.search(want, status):
+            print(f"  daemon ready after {time.monotonic() - start:.0f} s", file=sys.stderr, flush=True)
+            return
+        time.sleep(1)
+    log = Path(os.path.expanduser(os.path.expandvars(os.environ.get("IR_CONFIG_DIR", "~/.config/ir")))) / "daemon.log"
+    tail = log.read_text(errors="replace").splitlines()[-5:] if log.exists() else []
+    sys.exit("\n".join([f"daemon not ready after {DAEMON_WAIT_S:.0f} s (status: {status or 'none'}); "
+                        f"{log}:", *tail]))
 
 
 def search_one(ir_bin: str, collection: str, mode: str, query: str, limit: int,
@@ -381,6 +407,7 @@ def cmd_run(args):
         _run_signals(args, queries, qrels, at_ks, fetch_k, ir_bin, collection, modes)
         return
 
+    waited = False
     all_results = []
     progress_dir = _progress_dir(args.output) if args.output else None
     if progress_dir is not None:
@@ -402,6 +429,10 @@ def cmd_run(args):
                 print(f"  resuming from query {len(mode_records)} (already completed)")
 
         remaining = [q for q in queries if q["id"] not in mode_records]
+        if remaining and mode != "bm25" and not waited:
+            # ^ Only when queries are left: a merge of shard records runs no query and has no ir.
+            wait_for_daemon(ir_bin, collection, modes)
+            waited = True
         if remaining:
             record_file = progress_path.open("a") if progress_path is not None else None
             try:
@@ -513,6 +544,7 @@ def _run_signals(args, queries, qrels, at_ks, fetch_k, ir_bin, collection, modes
     signal_env = os.environ.copy()
     signal_env["IR_BENCH_SIGNALS"] = "1"
     signal_env["IR_DISABLE_SHORTCUTS"] = "1"
+    wait_for_daemon(ir_bin, collection, modes_to_run, env=signal_env)
 
     # Resume: load already-completed query IDs per mode
     done: dict[str, set] = {}
