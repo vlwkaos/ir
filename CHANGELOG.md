@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-10
+
 ### Security
 
 - **rustix 1.1.6** (RUSTSEC-2026-0486). Lockfile update only.

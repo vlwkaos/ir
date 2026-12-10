@@ -1322,7 +1322,7 @@ dependencies = [
 
 [[package]]
 name = "ir-search"
-version = "0.19.2"
+version = "0.19.3"
 dependencies = [
  "axum",
  "chrono",
