@@ -276,9 +276,11 @@ run_fixture() {
 
         if [[ "$RUN_PERF" -eq 1 && "$summary_status" -eq 0 ]]; then
             for mode in "${run_modes[@]}"; do
-                local ndcg recall floor_ndcg floor_recall
+                local ndcg recall failed floor_ndcg floor_recall
                 ndcg=$(_py "import json; d=json.load(open('$summary_tmp')); r=[x for x in d['results'] if x['mode']=='$mode']; print(r[0]['metrics']['ndcg_10'] if r else 0)" 2>/dev/null || echo "0")
                 recall=$(_py "import json; d=json.load(open('$summary_tmp')); r=[x for x in d['results'] if x['mode']=='$mode']; print(r[0]['metrics']['recall_10'] if r else 0)" 2>/dev/null || echo "0")
+                # ^ Queries beir-eval failed (error, timeout, BM25 fallback) score 0; name them in the line.
+                failed=$(_py "import json; d=json.load(open('$summary_tmp')); r=[x for x in d['results'] if x['mode']=='$mode']; n=r[0].get('failed_queries', 0) if r else 0; print(f' failed={n}' if n else '')" 2>/dev/null || echo "")
                 floor_ndcg=$(_py "import json; e=json.load(open('$exp'))['performance']['$mode']; print(e['ndcg_10']-e['tolerance'])" 2>/dev/null || echo "0")
                 floor_recall=$(_py "import json; e=json.load(open('$exp'))['performance']['$mode']; print(e['recall_10']-e['tolerance'])" 2>/dev/null || echo "0")
                 # Per-mode uncalibrated flag overrides top-level calibrated
@@ -289,13 +291,13 @@ run_fixture() {
                 recall_result=$(assert_metric "$recall" "$floor_recall" "$mode_calibrated")
 
                 if [[ "$ndcg_result" == FAIL* || "$recall_result" == FAIL* ]]; then
-                    axis_parts+=("perf-$mode=FAIL(ndcg=$ndcg_result recall=$recall_result)")
+                    axis_parts+=("perf-$mode=FAIL(ndcg=$ndcg_result recall=$recall_result$failed)")
                     fixture_fail=1
                 elif [[ "$ndcg_result" == WARN* || "$recall_result" == WARN* ]]; then
-                    axis_parts+=("perf-$mode=WARN(ndcg=$ndcg_result recall=$recall_result)")
+                    axis_parts+=("perf-$mode=WARN(ndcg=$ndcg_result recall=$recall_result$failed)")
                     [[ $fixture_warn -eq 0 ]] && fixture_warn=1
                 else
-                    axis_parts+=("perf-${mode}=PASS(ndcg=${ndcg} recall=${recall})")
+                    axis_parts+=("perf-${mode}=PASS(ndcg=${ndcg} recall=${recall}${failed})")
                 fi
             done
         elif [[ "$RUN_PERF" -eq 1 ]]; then
