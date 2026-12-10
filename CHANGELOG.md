@@ -2,20 +2,19 @@
 
 ### Security
 
-- **rustix 1.1.6 (RUSTSEC-2026-0486).** Cargo.lock had rustix 1.1.4. Lockfile update only.
-- **cookie 0.18.3 (RUSTSEC-2026-0594).** Cargo.lock had cookie 0.18.1, through ureq 3.3.0 and cookie_store 0.22.1. `ir` does not build `cookie` (ureq's `cookies` feature is off), but `cargo audit` flagged the version. Lockfile update only.
-- **url 2.5.9 (RUSTSEC-2026-0592).** Cargo.lock had url 2.5.8 (and form_urlencoded 1.2.2), through ureq 3.3.0 and cookie_store 0.22.1. `ir` does not build `url` (ureq's `cookies` feature is off), but `cargo audit` flagged the version. Lockfile update only.
-- **pin-project-lite 0.2.19.** Cargo.lock had pin-project-lite 0.2.17, which is yanked (`cargo audit` warning) together with every release up to 0.2.18. 0.2.19 fixes macro checks that let a type break the drop guarantee of pinned fields. `ir` reaches it through tokio, hyper, axum and rmcp. Lockfile update only.
-- **serde_json 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659).** Cargo.lock had serde_json 1.0.149. 0649 let a `RawValue` read from a `Map` hold invalid JSON, 0650 let crafted input overflow the stack past the nesting limit, and 0659 is undefined behavior when JSON text is read into a map with `bool` keys. `ir` does not build the `raw_value` feature that 0649 and 0650 go through. `ir` uses serde_json directly and through rmcp, hf-hub, ureq and schemars. Lockfile update only.
+- **rustix 1.1.6** (RUSTSEC-2026-0486). Lockfile update only.
+- **cookie 0.18.3** (RUSTSEC-2026-0594) and **url 2.5.9** (RUSTSEC-2026-0592), through ureq's cookie_store. Not built (ureq's `cookies` feature is off). Lockfile update only.
+- **pin-project-lite 0.2.19** (0.2.17 yanked). Lockfile update only.
+- **serde_json 1.0.157** (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659). Lockfile update only.
 
 ### Dev / Benchmark Tooling
 
-- **Vector and hybrid benchmark queries run against a ready daemon.** `ir search` answers from BM25 while its daemon loads. `beir-eval.py run` now starts the daemon and waits for it (tier 2 too in hybrid and all modes; `IR_BENCH_DAEMON_WAIT`, default 900 s) before the first query, so `scripts/bench.sh` and `scripts/preship.sh` both get the wait, and it counts a query answered by that BM25 fallback as failed. `preship.sh` names failed queries in its perf line (`failed=N`). Before, every cold start (each shard of an eval-matrix run) scored its first 5 to 7 queries as vector or hybrid results with `failed_queries` 0: scifact vector 0.7446 on 20 shards against 0.7706 on one Kaggle session.
-- **Python installs use a 7-day cool-down.** `uv.toml` sets `exclude-newer = "7 days"`, which uv reads from the repo root for `uv pip install` and `uv pip compile`. `scripts/kaggle/requirements.txt` re-pinned to markdown-it-py 4.2.0 and mdit-py-plugins 0.6.1 because 4.3.0 and 0.7.0 were newer than 7 days.
-- **Retrieval evaluations can run on a free Kaggle GPU** (`.github/workflows/eval-kaggle.yml`, `scripts/kaggle/`, flow in `research/kaggle-eval.md`). The workflow builds `ir` with CUDA, runs `scripts/bench.sh` in a Kaggle notebook against corpora, models and built indexes stored as Kaggle datasets, and returns the result JSON as a run artifact. It reports quality only; Kaggle speed numbers are not comparable with a local GPU.
-- **Kaggle evaluations cover fiqa and MIRACL ko/zh** on a 10000-doc pool (`bench.sh --size 10000 --seed 42`). MIRACL runs with an offline Linux lindera preprocessor from a Kaggle dataset; `scripts/download-miracl.py` replaces the `datasets` loader. The dataset table is `scripts/kaggle/lib.sh` `dataset_spec`.
-- **Sharded quality evals on GitHub x64 runners** (`.github/workflows/eval-matrix.yml`, `scripts/eval-matrix.sh`, `research/eval-compute.md`): `scripts/bench.sh --shard i/N` runs one shard of the queries, `beir-eval.py merge` joins the shard results, and the reranker cache (`llm_cache`) is kept between runs under a key of the reranker model and code. scifact hybrid takes about 0.9 h on 20 shards instead of 21 h on one Kaggle CPU session.
-- **`scripts/bench.sh` accepts prebuilt inputs**: `--ir-bin PATH --git7 SHA` (use a built binary, skip cargo), `--data-dir DIR` (use a local corpus, skip the download), `--index-in DIR` (copy a built collection index, skip indexing and embedding) and `--index-out DIR` (save the built index). Without these flags `bench.sh` behaves as before.
+- **`IR_DAEMON_REPLY_TIMEOUT`** (seconds, default 120): how long a search waits for the daemon's reply. Raised for benchmarks on CPU-only hosts, with `IR_BENCH_QUERY_TIMEOUT` (`beir-eval.py` seconds per query, default 60).
+- **`beir-eval.py run` waits for the daemon** before vector and hybrid queries (`IR_BENCH_DAEMON_WAIT`, default 900 s) and fails queries answered by the BM25 fallback; `preship.sh` shows them as `failed=N`.
+- **Kaggle GPU evaluations** (`.github/workflows/eval-kaggle.yml`, `scripts/kaggle/`, `research/kaggle-eval.md`): BEIR and MIRACL ko/zh; quality only. `scripts/download-miracl.py` replaces the `datasets` loader.
+- **Sharded evaluations on GitHub runners** (`.github/workflows/eval-matrix.yml`, `research/eval-compute.md`): `bench.sh --shard i/N`, `beir-eval.py merge`.
+- **`bench.sh` prebuilt inputs**: `--ir-bin`, `--git7`, `--data-dir`, `--index-in`, `--index-out`.
+- **Python installs use a 7-day cool-down** (`uv.toml`).
 
 ## [0.19.2] - 2026-11-10
 
