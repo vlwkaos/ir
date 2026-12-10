@@ -82,7 +82,7 @@ bm25 must equal a local run on the same pool (`logs/results/<ds>-s<N>-p42/`). Jo
 
 ## Measured GitHub matrix runs (scifact, 20 shards, main 013aacd)
 
-Baseline for search experiments. Earlier matrix runs on 3f01c10 (vector 0.7446, hybrid 0.7547) and the Kaggle 0.7706 and local 0.7717 vector references predate the daemon wait in `scripts/bench.sh`: cold shards answered 5-7 queries from BM25.
+Baseline for search experiments. Earlier matrix runs on 3f01c10 (vector 0.7446, hybrid 0.7547) and the Kaggle 0.7706 and local 0.7717 vector references predate the daemon wait (now in `beir-eval.py run`): cold shards answered 5-7 queries from BM25.
 
 | Run | Wall | Shard job median (min-max) | nDCG@10 | Source |
 |---|---|---|---|---|
