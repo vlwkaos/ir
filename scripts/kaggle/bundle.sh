@@ -35,6 +35,8 @@ embed.rs=$(sha src/index/embed.rs)
 embedding.rs=$(sha src/llm/embedding.rs)
 ann.rs=$(sha src/db/ann.rs)
 schema.rs=$(sha src/db/schema.rs)
+schema_base.sql=$(sha src/db/schema_base.sql)
+schema_triggers.sql=$(sha src/db/schema_triggers.sql)
 preprocess.rs=$(sha src/preprocess.rs)
 "
 
