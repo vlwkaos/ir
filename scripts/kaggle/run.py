@@ -236,7 +236,7 @@ def main() -> int:
     })
     if cpu:
         # ^ Pin models to the CPU backend. A tier-2 query on 4 vCPU can take minutes: raise the
-        #   daemon reply limit (120 s, else ir falls back to BM25 without a word under -q) and
+        #   daemon reply limit (120 s, else ir falls back to the results it has) and
         #   beir-eval.py's 60 s per query (else it scores an empty ranking).
         env.update({"IR_FORCE_CPU_BACKEND": "1", "IR_GPU_LAYERS": "0",
                     "IR_DAEMON_REPLY_TIMEOUT": "1800", "IR_BENCH_QUERY_TIMEOUT": "1900"})
@@ -291,6 +291,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # ^ The eval-matrix seed step's Kaggle credentials: no child (ir, lindera, bench.sh) needs them.
+    for k in [k for k in os.environ if k.startswith("KAGGLE_")]:
+        del os.environ[k]
     try:
         code = main()
     except SystemExit as e:
