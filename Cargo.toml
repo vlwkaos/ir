@@ -5,6 +5,7 @@ edition = "2024"
 description = "Local markdown semantic search with hybrid BM25+vector retrieval and LLM reranking"
 license = "MIT"
 repository = "https://github.com/vlwkaos/ir"
+include = ["src/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [features]
 default = ["llama-metal", "llama-openmp"]
