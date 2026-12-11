@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Build
+
+- **The crates.io package holds only the sources, Cargo files, README, LICENSE and CHANGELOG.** Tests, scripts, research notes and test data stay in the repository.
+
 ## [0.19.3] - 2026-12-10
 
 ### Security
