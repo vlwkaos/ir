@@ -146,6 +146,7 @@ Idle timeout: 3600s (configurable via `ir daemon start --timeout`).
 - **`ir embed` prints "GPU context unavailable, falling back to CPU"** in sandboxed environments — normal, not an error.
 - **Never run embedding or LLM inference in background shell tasks** — sandboxed shells have no Metal access, so they fall back to CPU and peg it. Hand these off to the user's terminal instead.
 - **Build fails in `cpp-httplib` with OpenSSL 4** (`X509_get_subject_name` const error in `llama-cpp-sys-2`): build with `CMAKE_DISABLE_FIND_PACKAGE_OpenSSL=TRUE cargo …`. After a failed attempt remove `target/debug/build/llama-cpp-sys-2-*` first, or cmake keeps the old configuration.
+- **The crates.io package holds only what Cargo.toml `include` lists** (`src/**`, Cargo files, README.md, LICENSE, CHANGELOG.md). A build input outside `src/` (a new `build.rs`, an `include_str!` of another folder) must be added there, or `cargo publish` fails at release time. Check with `CMAKE_DISABLE_FIND_PACKAGE_OpenSSL=TRUE cargo package --allow-dirty`.
 - **Cargo cannot build inside the Claude Code sandbox** (cargo registry and Xcode compiler cache are write-blocked): run cargo commands outside it.
 - **Strong-signal shortcut**: raw BM25 top ≥ 0.75 AND gap ≥ 0.10 skips all LLM work (`is_bm25_strong_signal`); fused top*gap ≥ 0.06 AND top ≥ 0.40 skips tier-2 (`is_strong_signal`). Both in `src/search/hybrid.rs`.
 
