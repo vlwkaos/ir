@@ -65,3 +65,4 @@ llama-cpp-2 = { version = "0.1.137", default-features = false }
 opt-level = 3
 lto = true
 codegen-units = 1
+strip = true
