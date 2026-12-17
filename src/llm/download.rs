@@ -7,6 +7,7 @@
 use crate::config::expand_path;
 use crate::error::{Error, Result};
 use crate::llm::{find_model, hf_repos, models};
+use hf_hub::api::sync::ApiError;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -55,13 +56,11 @@ pub fn ensure_model(filename: &str) -> Result<PathBuf> {
         .map_err(|e| Error::Other(format!("hf-hub init: {e}")))?;
 
     // Alias is only created after api.get() succeeds — partial downloads leave no alias.
-    let downloaded = api
-        .model(repo_id.to_string())
-        .get(hf_filename)
-        .map_err(|e| {
-            let repo_cache_slug = repo_id.replace('/', "--");
-            Error::Other(format!(
-                "download failed: {hf_filename} from {repo_id}\n  \
+    let repo = api.model(repo_id.to_string());
+    let downloaded = retry_on_429(|| repo.get(hf_filename)).map_err(|e| {
+        let repo_cache_slug = repo_id.replace('/', "--");
+        Error::Other(format!(
+            "download failed: {hf_filename} from {repo_id}\n  \
                  cause: {e}\n  \
                  fixes:\n    \
                  - check network and retry\n    \
@@ -70,10 +69,28 @@ pub fn ensure_model(filename: &str) -> Result<PathBuf> {
                    put the file in ~/.cache/ir/models/ (or ~/local-models/)\n    \
                  - if a partial download is stuck, delete \
                    ~/.cache/huggingface/hub/models--{repo_cache_slug}/"
-            ))
-        })?;
+        ))
+    })?;
 
     Ok(with_local_alias(filename, downloaded))
+}
+
+/// Run a Hugging Face Hub call, waiting and calling again while the Hub
+/// rate-limits it (HTTP 429). Any other error returns at once. hf-hub's error
+/// keeps only the status code, not `Retry-After`, so the waits are fixed.
+fn retry_on_429<T>(
+    mut call: impl FnMut() -> std::result::Result<T, ApiError>,
+) -> std::result::Result<T, ApiError> {
+    for wait_s in [5, 10, 20, 40] {
+        match call() {
+            Err(ApiError::RequestError(e)) if matches!(*e, ureq::Error::StatusCode(429)) => {
+                eprintln!("ir: Hugging Face rate limit (HTTP 429), retrying in {wait_s}s");
+                std::thread::sleep(std::time::Duration::from_secs(wait_s));
+            }
+            result => return result,
+        }
+    }
+    call()
 }
 
 /// Check whether a string looks like a HuggingFace repo ID (`owner/name`).
@@ -299,7 +316,7 @@ fn create_link(source: &Path, alias: &Path) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{as_hf_repo_id, resolve_env_hf_or_path};
+    use super::{as_hf_repo_id, resolve_env_hf_or_path, retry_on_429};
     use crate::llm::{hf_repos, models};
 
     #[test]
@@ -320,28 +337,27 @@ mod tests {
         }
     }
 
-    #[test]
-    #[ignore] // live network — run with: cargo test download -- --ignored
-    fn embedding_repo_is_reachable() {
-        let (repo_id, _) = hf_repos::EMBEDDING;
+    /// The Hub lists files for `repo_id`; shared CI runner IPs get HTTP 429, so retry.
+    fn assert_repo_has_files(repo_id: &str) {
         let api = hf_hub::api::sync::ApiBuilder::new()
             .with_progress(false)
             .build()
             .expect("hf-hub init");
-        let info = api.model(repo_id.to_string()).info().expect("HF repo info");
-        assert!(!info.siblings.is_empty(), "repo has no files?");
+        let repo = api.model(repo_id.to_string());
+        let info = retry_on_429(|| repo.info()).expect("HF repo info");
+        assert!(!info.siblings.is_empty(), "{repo_id} has no files?");
+    }
+
+    #[test]
+    #[ignore] // live network — run with: cargo test download -- --ignored
+    fn embedding_repo_is_reachable() {
+        assert_repo_has_files(hf_repos::EMBEDDING.0);
     }
 
     #[test]
     #[ignore] // live network
     fn bge_m3_repo_is_reachable() {
-        let (repo_id, _) = hf_repos::BGE_M3;
-        let api = hf_hub::api::sync::ApiBuilder::new()
-            .with_progress(false)
-            .build()
-            .expect("hf-hub init");
-        let info = api.model(repo_id.to_string()).info().expect("HF repo info");
-        assert!(!info.siblings.is_empty(), "repo has no files?");
+        assert_repo_has_files(hf_repos::BGE_M3.0);
     }
 
     #[test]

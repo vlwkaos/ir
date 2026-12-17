@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- **A first-run model download retries when Hugging Face rate-limits it.** On HTTP 429 `ir` now waits and tries again (up to four times, about 75 s in total) instead of failing.
+
 ## [0.19.4] - 2026-12-16
 
 ### Build
