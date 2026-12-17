@@ -1,8 +1,14 @@
 ## [Unreleased]
 
+## [0.19.5] - 2026-12-17
+
 ### Fixed
 
 - **A first-run model download retries when Hugging Face rate-limits it.** On HTTP 429 `ir` now waits and tries again (up to four times, about 75 s in total) instead of failing.
+
+### Build
+
+- **Release binaries are stripped.** The symbol table is no longer shipped: the macOS arm64 binary is 19.6 MB instead of 21.5 MB, and the universal binary about 41 MB instead of 45 MB.
 
 ## [0.19.4] - 2026-12-16
 
